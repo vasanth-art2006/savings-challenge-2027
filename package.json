@@ -1,0 +1,19 @@
+{
+  "name": "savings-challenge-2027",
+  "version": "1.0.0",
+  "description": "Full-stack 2027 365-Day Savings Challenge tracker with Express and SQLite (savings.db)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "google-auth-library": "^11.4.1"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "MIT"
+}

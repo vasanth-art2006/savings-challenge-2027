@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2027 365-Day Savings Challenge</title>
+  <meta name="description" content="Track your 2027 365-day rupee savings challenge from ₹1 to ₹365 (₹66,795 goal) with UPI payments, streaks, bulk deposit helper, milestones, and backups.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-size='38' font-weight='800' fill='%23fff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- Lightweight Confetti Overlay Canvas -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- Google-Only Sign-In Gate (First Step) -->
+  <section id="authScreen" class="auth-screen" aria-label="Sign in with Google">
+    <div class="auth-card">
+      <div class="brand-mark auth-brand-mark" aria-hidden="true">₹</div>
+      <p class="brand-eyebrow">Jan 1 – Dec 31, 2027</p>
+      <h1 class="auth-title">365-Day Savings Challenge</h1>
+      <p class="auth-subtitle">Each person gets their own private tracker. Sign in with your Google account to save and access your progress anytime—no passwords needed.</p>
+
+      <div id="authLoadingText" class="auth-loading">Checking your session…</div>
+
+      <!-- Official Google Sign-In Button Slot (No email/password form) -->
+      <div id="googleBtnWrap" class="google-btn-wrap" hidden>
+        <div id="googleSignInBtn"></div>
+      </div>
+
+      <!-- Styled Blue Google Sign-In Button (shown while awaiting GOOGLE_CLIENT_ID) -->
+      <button id="googlePreviewBtn" class="google-classic-btn" type="button" hidden>
+        <span class="google-classic-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+        </span>
+        <span class="google-classic-text">Sign in with Google</span>
+      </button>
+
+      <!-- Error Feedback -->
+      <div id="authErrorBox" class="auth-error" role="alert" hidden></div>
+
+      <!-- Friendly Setup Notice if GOOGLE_CLIENT_ID is not yet set in .env -->
+      <div id="authSetupNotice" class="auth-setup-box" hidden>
+        <strong>One-time Google Client ID setup needed</strong>
+        <ol>
+          <li>Create an OAuth 2.0 Web Client ID in Google Cloud Console.</li>
+          <li>Add <code>http://localhost:3000</code> and <code>http://127.0.0.1:3000</code> to Authorized JavaScript origins.</li>
+          <li>Copy <code>.env.example</code> to <code>.env</code>, paste your <code>GOOGLE_CLIENT_ID</code>, and run <code>npm start</code>.</li>
+        </ol>
+      </div>
+
+      <div class="auth-perks" aria-label="Account features">
+        <span class="auth-perk">Google Account Only</span>
+        <span class="auth-perk">Private Per-User DB</span>
+        <span class="auth-perk">₹66,795 Goal</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main App Wrapper (Shown only after Google Sign-In) -->
+  <div id="appShell" class="app-shell" hidden>
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div>
+          <p class="brand-eyebrow">Jan 1 – Dec 31, 2027</p>
+          <h1 class="brand-title">365-Day Savings Challenge</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="user-pill" title="Signed-in Google account">
+          <img id="userAvatar" class="user-avatar" alt="" referrerpolicy="no-referrer" hidden>
+          <span id="userInitials" class="user-initials" aria-hidden="true">S</span>
+          <span id="userName" class="user-name">Account</span>
+          <button id="logoutBtn" class="user-logout-btn" type="button" title="Sign out">Sign out</button>
+        </div>
+
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+          <span class="theme-icon theme-icon--sun" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-icon theme-icon--moon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+        </button>
+
+        <button id="settingsBtn" class="btn btn-secondary btn-sm" type="button" aria-label="Open settings and backup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.26 1.3.73 1.77.47.47 1.11.73 1.77.73H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Backend Connection Banner (shown only on network error) -->
+      <div id="apiErrorBanner" class="api-error-banner" role="alert" hidden>
+        <span id="apiErrorText">Could not connect to the backend server.</span>
+        <button id="apiRetryBtn" class="btn btn-secondary btn-sm" type="button">Retry</button>
+      </div>
+
+      <!-- Top Progress Dashboard -->
+      <section class="card dashboard-card" aria-label="Savings progress dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-item kpi-item--primary">
+            <span class="kpi-label">Total Saved</span>
+            <strong id="totalSavedValue" class="kpi-value">₹0</strong>
+            <span id="totalSavedPercent" class="kpi-sub">0.0% of ₹66,795 goal</span>
+          </div>
+
+          <div class="kpi-item">
+            <span class="kpi-label">Remaining</span>
+            <strong id="remainingAmountValue" class="kpi-value">₹66,795</strong>
+            <span id="remainingAvgValue" class="kpi-sub">Avg ₹183 / tile left</span>
+          </div>
+
+          <div class="kpi-item">
+            <span class="kpi-label">Tiles Completed</span>
+            <strong id="tilesCompletedValue" class="kpi-value">0 <span class="kpi-denom">/ 365</span></strong>
+            <span id="tilesCompletedLabel" class="kpi-sub">365 tiles remaining</span>
+          </div>
+
+          <div class="kpi-item">
+            <div class="kpi-label-row">
+              <span class="kpi-label">Target Pace</span>
+              <span id="paceStatusBadge" class="status-pill status-pill--neutral">On Pace</span>
+            </div>
+            <strong id="paceAmountValue" class="kpi-value">₹183</strong>
+            <span id="paceSubtext" class="kpi-sub">Expected by Day 1</span>
+          </div>
+
+          <div class="kpi-item">
+            <span class="kpi-label">Daily Streak</span>
+            <strong id="streakCountValue" class="kpi-value">0 <span class="kpi-denom">days</span></strong>
+            <span id="streakSubtext" class="kpi-sub">Best streak: 0 days</span>
+          </div>
+        </div>
+
+        <!-- Goal Progress Bar -->
+        <div class="progress-block">
+          <div class="progress-meta">
+            <span>Goal Progress</span>
+            <span id="progressPercentLabel">₹0 / ₹66,795 (0.0%)</span>
+          </div>
+          <div id="progressBarTrack" class="progress-track" role="progressbar" aria-label="Total savings progress" aria-valuemin="0" aria-valuemax="66795" aria-valuenow="0">
+            <div id="progressBarFill" class="progress-fill" style="width: 0%"></div>
+            <span class="progress-marker" style="left: 25%" title="25% milestone (₹16,699)"></span>
+            <span class="progress-marker" style="left: 50%" title="50% milestone (₹33,398)"></span>
+          </div>
+          <div class="progress-scale">
+            <span>₹0</span>
+            <span>25% · ₹16,699</span>
+            <span>50% · ₹33,398</span>
+            <span>₹66,795</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Milestone Badges -->
+      <section class="section-block" aria-label="Milestone badges">
+        <div class="section-heading">
+          <h2>Milestones</h2>
+          <span class="section-caption" id="milestonesSummary">0 / 4 unlocked</span>
+        </div>
+        <div id="milestonesGrid" class="milestones-grid">
+          <!-- Rendered by app.js -->
+        </div>
+      </section>
+
+      <!-- Smart Bulk Deposit Helper -->
+      <section class="card bulk-card" aria-label="Smart bulk deposit helper">
+        <div class="bulk-header">
+          <div>
+            <h2>Smart Bulk Deposit Helper</h2>
+            <p class="section-caption">Have extra cash? Enter an amount (e.g., ₹260 or ₹500) to match an exact tile or smart combination.</p>
+          </div>
+        </div>
+
+        <form id="bulkForm" class="bulk-form" novalidate>
+          <div class="input-with-prefix">
+            <span class="input-prefix" aria-hidden="true">₹</span>
+            <input
+              id="bulkAmountInput"
+              type="number"
+              min="1"
+              max="66795"
+              step="1"
+              inputmode="numeric"
+              placeholder="Enter bulk amount (e.g. 500)"
+              aria-label="Bulk deposit amount in rupees"
+            >
+          </div>
+          <button id="bulkFindBtn" class="btn btn-primary" type="submit">Find Match</button>
+          <button id="bulkClearBtn" class="btn btn-ghost" type="button" hidden>Clear</button>
+        </form>
+
+        <div id="bulkResultArea" class="bulk-result" aria-live="polite" hidden></div>
+      </section>
+
+      <!-- Interactive 1–365 Number Grid -->
+      <section class="card grid-card" aria-label="Interactive savings tile grid">
+        <div class="grid-toolbar">
+          <div class="filter-group" role="tablist" aria-label="Filter tiles">
+            <button type="button" class="filter-btn is-active" data-filter="all" role="tab" aria-selected="true">
+              All <span class="filter-count" id="countAll">365</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="remaining" role="tab" aria-selected="false">
+              Remaining <span class="filter-count" id="countRemaining">365</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="completed" role="tab" aria-selected="false">
+              Completed <span class="filter-count" id="countCompleted">0</span>
+            </button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="search-box">
+              <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input id="searchInput" type="search" inputmode="numeric" placeholder="Jump to ₹ amount..." aria-label="Search tile number or amount">
+              <button id="searchClearBtn" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+            </div>
+
+            <button id="randomPickBtn" class="btn btn-accent btn-sm" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="16 3 21 3 21 8"></polyline>
+                <line x1="4" y1="20" x2="21" y2="3"></line>
+                <polyline points="21 16 21 21 16 21"></polyline>
+                <line x1="15" y1="15" x2="21" y2="21"></line>
+                <line x1="4" y1="4" x2="9" y2="9"></line>
+              </svg>
+              <span>Random Day</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="randomBanner" class="random-banner" aria-live="polite" hidden></div>
+
+        <div class="grid-legend">
+          <span class="legend-item"><span class="legend-swatch legend-swatch--open"></span>Remaining</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--high"></span>₹300+ Tile</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--done"></span>Completed</span>
+          <span class="legend-item"><span class="legend-swatch legend-swatch--match"></span>Suggested / Highlighted</span>
+        </div>
+
+        <div id="tilesGrid" class="tiles-grid" role="list">
+          <!-- 365 buttons rendered by app.js -->
+        </div>
+
+        <div id="gridEmptyState" class="empty-state" hidden>
+          <p id="gridEmptyText">No tiles match your current filter.</p>
+          <button id="resetFiltersBtn" class="btn btn-secondary btn-sm" type="button">Show All Tiles</button>
+        </div>
+      </section>
+
+      <!-- Monthly Summary Chart -->
+      <section class="card chart-card" aria-label="Monthly savings summary chart">
+        <div class="chart-header">
+          <div>
+            <h2>Monthly Summary (2027)</h2>
+            <p class="section-caption">Total rupees logged each month based on completion date.</p>
+          </div>
+          <div class="chart-stats">
+            <span class="chart-stat-chip">2027 Total: <strong id="monthlyTotalLabel">₹0</strong></span>
+            <span class="chart-stat-chip">Best Month: <strong id="bestMonthLabel">—</strong></span>
+          </div>
+        </div>
+
+        <div id="monthlyChart" class="monthly-chart" role="img" aria-label="Bar chart of rupees saved from January to December 2027">
+          <!-- Rendered by app.js -->
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>All progress, notes, streaks, theme, and UPI ID are persisted in the local SQLite database (<strong>savings.db</strong>). Use <strong>Settings → Export Backup</strong> anytime to download a copy.</p>
+    </footer>
+  </div>
+
+  <!-- Tile Action Modal -->
+  <div id="tileModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tileModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title-row">
+            <h2 id="tileModalTitle">₹100</h2>
+            <span id="tileModalBadge" class="status-pill status-pill--gold" hidden>₹300+ Tile</span>
+          </div>
+          <p id="tileModalSubtitle" class="modal-subtitle">Tile #100 of 365</p>
+        </div>
+        <button id="tileModalClose" class="icon-btn icon-btn--ghost" type="button" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Uncompleted State -->
+      <div id="tileUncompletedView" class="modal-body">
+        <div class="upi-box">
+          <a id="upiPayBtn" class="btn btn-upi btn-block" href="#">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+            <span id="upiPayBtnText">Pay ₹100 via Google Pay / UPI</span>
+          </a>
+          <p id="upiHintText" class="upi-hint"></p>
+        </div>
+
+        <div class="form-field">
+          <label for="tileNoteInput">Note <span class="label-optional">(optional)</span></label>
+          <textarea id="tileNoteInput" rows="2" maxlength="160" placeholder="e.g., Saved from birthday cash"></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="tileDateInput">Completion Date</label>
+          <input id="tileDateInput" type="date">
+        </div>
+
+        <div class="modal-footer">
+          <button id="tileCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="markFinishedBtn" class="btn btn-primary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Mark as Finished</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Completed State -->
+      <div id="tileCompletedView" class="modal-body" hidden>
+        <div class="completed-summary">
+          <div class="completed-check" aria-hidden="true">✓</div>
+          <div>
+            <p class="completed-label">Saved on</p>
+            <strong id="completedDateText">Jan 1, 2027</strong>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="editNoteInput">Saved Note</label>
+          <p id="completedNoteDisplay" class="note-preview" hidden></p>
+          <div class="inline-note-editor">
+            <textarea id="editNoteInput" rows="2" maxlength="160" placeholder="Add or update a note for this deposit..."></textarea>
+            <button id="saveNoteBtn" class="btn btn-secondary btn-sm" type="button">Save Note</button>
+          </div>
+        </div>
+
+        <div class="modal-footer modal-footer--spread">
+          <button id="markUnfinishedBtn" class="btn btn-danger-outline" type="button">Undo / Mark Unfinished</button>
+          <button id="tileDoneCloseBtn" class="btn btn-primary" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Confirm Modal -->
+  <div id="bulkConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bulkConfirmTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="bulkConfirmTitle">Confirm Bulk Deposit</h2>
+          <p id="bulkConfirmSummary" class="modal-subtitle"></p>
+        </div>
+        <button id="bulkConfirmClose" class="icon-btn icon-btn--ghost" type="button" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div id="bulkConfirmChips" class="chip-list"></div>
+
+        <div class="form-field">
+          <label for="bulkConfirmNote">Shared Note <span class="label-optional">(optional)</span></label>
+          <input id="bulkConfirmNote" type="text" maxlength="160" placeholder="e.g., Weekend bulk deposit">
+        </div>
+
+        <div class="form-field">
+          <label for="bulkConfirmDate">Completion Date</label>
+          <input id="bulkConfirmDate" type="date">
+        </div>
+
+        <div class="modal-footer">
+          <button id="bulkConfirmCancel" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="bulkConfirmSubmit" class="btn btn-primary" type="button">Mark All Finished</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Backup Modal -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle">Settings &amp; Backup</h2>
+          <p class="modal-subtitle">Configure your UPI ID and back up your 2027 progress.</p>
+        </div>
+        <button id="settingsModalClose" class="icon-btn icon-btn--ghost" type="button" aria-label="Close settings modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- UPI Settings -->
+        <form id="upiForm" class="settings-section" novalidate>
+          <h3>Set My UPI ID</h3>
+          <p class="section-caption">Used in the Google Pay / UPI deep link when paying for a tile.</p>
+          <div class="upi-form-row">
+            <input id="upiIdInput" type="text" autocomplete="off" placeholder="yourname@okaxis" aria-label="Your UPI ID">
+            <button class="btn btn-primary btn-sm" type="submit">Save</button>
+          </div>
+          <p id="upiSavedStatus" class="field-status" aria-live="polite"></p>
+        </form>
+
+        <!-- Backup & Restore -->
+        <div class="settings-section">
+          <h3>Backup &amp; Restore</h3>
+          <p class="section-caption">Export your saved tiles, dates, notes, and settings anytime.</p>
+          <div class="backup-actions">
+            <button id="exportJsonBtn" class="btn btn-secondary btn-sm" type="button">Export JSON</button>
+            <button id="exportCsvBtn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+            <button id="importJsonBtn" class="btn btn-secondary btn-sm" type="button">Import JSON</button>
+            <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <!-- Reset Zone -->
+        <div class="settings-section settings-section--danger">
+          <h3>Reset Progress</h3>
+          <p class="section-caption">Clears all completed tiles and notes. Your UPI ID and theme stay saved.</p>
+          <button id="resetProgressBtn" class="btn btn-danger-outline btn-sm" type="button">Reset All Progress</button>
+          <div id="resetConfirmGroup" class="reset-confirm" hidden>
+            <span>Are you sure? This cannot be undone.</span>
+            <div class="reset-confirm-actions">
+              <button id="resetConfirmYes" class="btn btn-danger btn-sm" type="button">Yes, Reset</button>
+              <button id="resetConfirmNo" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
