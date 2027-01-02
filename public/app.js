@@ -125,19 +125,29 @@
     return toLocalISODate(dt);
   }
 
-  function buildGpayHomeUrl() {
-    const ua = navigator.userAgent || '';
-    const isAndroid = /Android/i.test(ua);
-    const isIOS = /iPhone|iPad|iPod/i.test(ua);
-
-    if (isAndroid) {
-      // Opens Google Pay India app homepage directly (no pre-filled transaction)
-      return 'intent://#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.android.apps.nbu.paisa.user;end';
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fallback below
+      }
     }
-    if (isIOS) {
-      return 'tez://';
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch {
+      return false;
     }
-    return 'https://pay.google.com';
   }
 
   /* ------------------------------------------------------------------------
@@ -515,8 +525,8 @@
     tileModalBadge: document.getElementById('tileModalBadge'),
     tileModalSubtitle: document.getElementById('tileModalSubtitle'),
     tileUncompletedView: document.getElementById('tileUncompletedView'),
-    upiPayBtn: document.getElementById('upiPayBtn'),
-    upiPayBtnText: document.getElementById('upiPayBtnText'),
+    copyAmountBtn: document.getElementById('copyAmountBtn'),
+    copyAmountBtnText: document.getElementById('copyAmountBtnText'),
     upiHintText: document.getElementById('upiHintText'),
     savedUpiCopyRow: document.getElementById('savedUpiCopyRow'),
     savedUpiText: document.getElementById('savedUpiText'),
@@ -1418,27 +1428,17 @@
       el.tileUncompletedView.hidden = false;
       el.tileCompletedView.hidden = true;
 
-      el.upiPayBtnText.textContent = 'Open Google Pay';
+      el.copyAmountBtnText.textContent = `Copy Amount (${formatINR(tileNum)})`;
       el.tileNoteInput.value = '';
       el.tileDateInput.value = toLocalISODate();
-      el.upiPayBtn.href = buildGpayHomeUrl();
-      el.upiPayBtn.classList.remove('is-disabled');
-      const isDesktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      if (isDesktop) {
-        el.upiPayBtn.setAttribute('target', '_blank');
-        el.upiPayBtn.setAttribute('rel', 'noopener noreferrer');
-      } else {
-        el.upiPayBtn.removeAttribute('target');
-        el.upiPayBtn.removeAttribute('rel');
-      }
 
       if (state.upiId) {
-        el.upiHintText.textContent = `Opens Google Pay homepage — send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished.`;
         el.savedUpiText.textContent = `Saved UPI: ${state.upiId}`;
         el.savedUpiCopyRow.hidden = false;
+        el.upiHintText.textContent = `Open Google Pay (or any UPI app) on your phone, send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished.`;
       } else {
         el.savedUpiCopyRow.hidden = true;
-        el.upiHintText.innerHTML = `Opens Google Pay homepage — send ${formatINR(tileNum)} to anyone you choose. <button type="button" id="openSettingsFromUpi">Save UPI ID</button> (optional)`;
+        el.upiHintText.innerHTML = `Open Google Pay (or any UPI app) on your phone, send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished. <button type="button" id="openSettingsFromUpi">Save UPI ID</button> (optional)`;
         const quickLink = document.getElementById('openSettingsFromUpi');
         if (quickLink) {
           quickLink.addEventListener('click', () => {
@@ -1718,12 +1718,29 @@
     el.tileCancelBtn.addEventListener('click', () => closeModal(el.tileModal));
     el.tileDoneCloseBtn.addEventListener('click', () => closeModal(el.tileModal));
 
+    el.copyAmountBtn.addEventListener('click', async () => {
+      if (!activeTileModalNumber) return;
+      const amountStr = String(activeTileModalNumber);
+      const ok = await copyTextToClipboard(amountStr);
+      if (ok) {
+        el.copyAmountBtnText.textContent = `Copied ${formatINR(activeTileModalNumber)} ✓`;
+        showToast(`Copied ${formatINR(activeTileModalNumber)}! Open Google Pay to send it.`, 'success');
+        setTimeout(() => {
+          if (activeTileModalNumber) {
+            el.copyAmountBtnText.textContent = `Copy Amount (${formatINR(activeTileModalNumber)})`;
+          }
+        }, 1800);
+      } else {
+        showToast('Could not copy automatically — please copy it manually.', 'error');
+      }
+    });
+
     el.copyUpiBtn.addEventListener('click', async () => {
       if (!state.upiId) return;
-      try {
-        await navigator.clipboard.writeText(state.upiId);
+      const ok = await copyTextToClipboard(state.upiId);
+      if (ok) {
         showToast(`Copied UPI ID: ${state.upiId}`, 'success');
-      } catch {
+      } else {
         showToast('Could not copy automatically — please copy it manually.', 'error');
       }
     });
