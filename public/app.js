@@ -481,6 +481,7 @@
     userAvatar: document.getElementById('userAvatar'),
     userInitials: document.getElementById('userInitials'),
     userName: document.getElementById('userName'),
+    greetingUserName: document.getElementById('greetingUserName'),
     logoutBtn: document.getElementById('logoutBtn'),
 
     themeToggleBtn: document.getElementById('themeToggleBtn'),
@@ -1115,6 +1116,7 @@
     const displayName = user?.name || user?.email || 'Account';
     const firstName = displayName.split(/\s+/)[0];
     el.userName.textContent = firstName;
+    if (el.greetingUserName) el.greetingUserName.textContent = firstName;
     el.userName.title = `${displayName}${user?.email ? ` (${user.email})` : ''}`;
     el.userInitials.textContent = displayName.charAt(0).toUpperCase() || 'S';
 

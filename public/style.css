@@ -687,6 +687,58 @@ textarea:focus-visible {
   transform: none;
 }
 
+/* Dashboard Greeting with Waving Mascot */
+.dashboard-greeting {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.greeting-mascot-wrap {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid var(--primary-border);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.18);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.greeting-mascot {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 80%;
+  animation: mascotHi 2.6s ease-in-out infinite;
+}
+
+.greeting-title {
+  margin: 0;
+  font-size: clamp(1.08rem, 2vw, 1.28rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.greeting-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+@keyframes mascotHi {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  15% { transform: rotate(-5deg) translateY(-2px); }
+  30% { transform: rotate(4deg) translateY(-1px); }
+  45% { transform: rotate(-3deg) translateY(-1px); }
+  60% { transform: rotate(0deg) translateY(0); }
+}
+
 /* Dashboard KPIs */
 .kpi-grid {
   display: grid;
