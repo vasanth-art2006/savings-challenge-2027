@@ -125,6 +125,23 @@
     return toLocalISODate(dt);
   }
 
+  function buildDirectGpayUrl(upiId) {
+    const cleanId = (upiId || '').trim().replace(/\s+/g, '');
+    const encodedId = cleanId.replace(/[^a-zA-Z0-9._@-]/g, encodeURIComponent);
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    if (isAndroid) {
+      // Opens Google Pay India directly (no Play Store fallback, no locked amount)
+      return `intent://pay?pa=${encodedId}&cu=INR#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end;`;
+    }
+    if (isIOS) {
+      return `upi://pay?pa=${encodedId}&cu=INR`;
+    }
+    return 'https://pay.google.com';
+  }
+
   async function copyTextToClipboard(text) {
     if (navigator.clipboard && window.isSecureContext) {
       try {
@@ -525,11 +542,11 @@
     tileModalBadge: document.getElementById('tileModalBadge'),
     tileModalSubtitle: document.getElementById('tileModalSubtitle'),
     tileUncompletedView: document.getElementById('tileUncompletedView'),
+    gpayOpenBtn: document.getElementById('gpayOpenBtn'),
+    gpayOpenBtnText: document.getElementById('gpayOpenBtnText'),
     copyAmountBtn: document.getElementById('copyAmountBtn'),
     copyAmountBtnText: document.getElementById('copyAmountBtnText'),
     upiHintText: document.getElementById('upiHintText'),
-    savedUpiCopyRow: document.getElementById('savedUpiCopyRow'),
-    savedUpiText: document.getElementById('savedUpiText'),
     copyUpiBtn: document.getElementById('copyUpiBtn'),
     tileNoteInput: document.getElementById('tileNoteInput'),
     tileDateInput: document.getElementById('tileDateInput'),
@@ -1428,17 +1445,31 @@
       el.tileUncompletedView.hidden = false;
       el.tileCompletedView.hidden = true;
 
-      el.copyAmountBtnText.textContent = `Copy Amount (${formatINR(tileNum)})`;
+      el.gpayOpenBtnText.textContent = 'Open Google Pay';
+      el.copyAmountBtnText.textContent = `Copy ${formatINR(tileNum)}`;
       el.tileNoteInput.value = '';
       el.tileDateInput.value = toLocalISODate();
 
+      const isDesktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
       if (state.upiId) {
-        el.savedUpiText.textContent = `Saved UPI: ${state.upiId}`;
-        el.savedUpiCopyRow.hidden = false;
-        el.upiHintText.textContent = `Open Google Pay (or any UPI app) on your phone, send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished.`;
+        el.gpayOpenBtn.href = buildDirectGpayUrl(state.upiId);
+        el.gpayOpenBtn.classList.remove('is-disabled');
+        if (isDesktop) {
+          el.gpayOpenBtn.setAttribute('target', '_blank');
+          el.gpayOpenBtn.setAttribute('rel', 'noopener noreferrer');
+        } else {
+          el.gpayOpenBtn.removeAttribute('target');
+          el.gpayOpenBtn.removeAttribute('rel');
+        }
+        el.copyUpiBtn.hidden = false;
+        el.upiHintText.textContent = `Opens Google Pay app directly (${state.upiId}). No amount is locked—then tap Mark as Finished.`;
       } else {
-        el.savedUpiCopyRow.hidden = true;
-        el.upiHintText.innerHTML = `Open Google Pay (or any UPI app) on your phone, send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished. <button type="button" id="openSettingsFromUpi">Save UPI ID</button> (optional)`;
+        el.gpayOpenBtn.href = '#';
+        el.gpayOpenBtn.removeAttribute('target');
+        el.gpayOpenBtn.removeAttribute('rel');
+        el.gpayOpenBtn.classList.add('is-disabled');
+        el.copyUpiBtn.hidden = true;
+        el.upiHintText.innerHTML = 'Set your UPI ID once to open Google Pay directly. <button type="button" id="openSettingsFromUpi">Set My UPI ID</button>';
         const quickLink = document.getElementById('openSettingsFromUpi');
         if (quickLink) {
           quickLink.addEventListener('click', () => {
@@ -1718,16 +1749,25 @@
     el.tileCancelBtn.addEventListener('click', () => closeModal(el.tileModal));
     el.tileDoneCloseBtn.addEventListener('click', () => closeModal(el.tileModal));
 
+    el.gpayOpenBtn.addEventListener('click', (event) => {
+      if (!state.upiId) {
+        event.preventDefault();
+        showToast('Please save your UPI ID in Settings first so Google Pay opens directly.', 'info');
+        closeModal(el.tileModal);
+        openSettingsModal(true);
+      }
+    });
+
     el.copyAmountBtn.addEventListener('click', async () => {
       if (!activeTileModalNumber) return;
       const amountStr = String(activeTileModalNumber);
       const ok = await copyTextToClipboard(amountStr);
       if (ok) {
         el.copyAmountBtnText.textContent = `Copied ${formatINR(activeTileModalNumber)} ✓`;
-        showToast(`Copied ${formatINR(activeTileModalNumber)}! Open Google Pay to send it.`, 'success');
+        showToast(`Copied ${formatINR(activeTileModalNumber)}!`, 'success');
         setTimeout(() => {
           if (activeTileModalNumber) {
-            el.copyAmountBtnText.textContent = `Copy Amount (${formatINR(activeTileModalNumber)})`;
+            el.copyAmountBtnText.textContent = `Copy ${formatINR(activeTileModalNumber)}`;
           }
         }, 1800);
       } else {

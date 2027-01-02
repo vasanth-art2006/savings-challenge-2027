@@ -317,18 +317,20 @@
       <!-- Uncompleted State -->
       <div id="tileUncompletedView" class="modal-body">
         <div class="upi-box">
+          <a id="gpayOpenBtn" class="btn btn-upi btn-block" href="#">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+            <span id="gpayOpenBtnText">Open Google Pay</span>
+          </a>
           <div class="quick-copy-actions">
-            <button id="copyAmountBtn" class="btn btn-upi btn-block" type="button">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span id="copyAmountBtnText">Copy Amount (₹100)</span>
+            <button id="copyAmountBtn" class="btn btn-secondary btn-sm btn-flex" type="button">
+              <span id="copyAmountBtnText">Copy ₹100</span>
             </button>
-          </div>
-          <div id="savedUpiCopyRow" class="saved-upi-row" hidden>
-            <span id="savedUpiText" class="saved-upi-text"></span>
-            <button id="copyUpiBtn" class="btn btn-secondary btn-sm" type="button">Copy UPI ID</button>
+            <button id="copyUpiBtn" class="btn btn-secondary btn-sm btn-flex" type="button" hidden>
+              <span>Copy UPI ID</span>
+            </button>
           </div>
           <p id="upiHintText" class="upi-hint"></p>
         </div>
