@@ -125,6 +125,10 @@
     return toLocalISODate(dt);
   }
 
+  function isAndroidApp() {
+    return Boolean(window.AndroidApp && typeof window.AndroidApp.openGooglePay === 'function');
+  }
+
   function buildDirectGpayUrl(upiId) {
     const cleanId = (upiId || '').trim().replace(/\s+/g, '');
     const encodedId = cleanId.replace(/[^a-zA-Z0-9._@-]/g, encodeURIComponent);
@@ -1221,6 +1225,15 @@
   }
 
   async function initGoogleButtonIfNeeded() {
+    // Inside the Android app, Google blocks WebView sign-in; use native Chrome Custom Tab bridge
+    if (isAndroidApp() && typeof window.AndroidApp.startGoogleSignIn === 'function') {
+      el.googleBtnWrap.hidden = true;
+      el.authSetupNotice.hidden = true;
+      el.googlePreviewBtn.hidden = false;
+      el.authLoadingText.hidden = true;
+      return;
+    }
+
     try {
       if (!cachedGoogleClientId) {
         const cfg = await apiFetch('/api/auth/config', { skipAuthRedirect: true });
@@ -1295,7 +1308,15 @@
       }
     }
 
-    showAuthScreen('');
+    const params = new URLSearchParams(window.location.search);
+    const expiredNotice = params.get('authError') === 'expired'
+      ? 'Sign-in link expired. Please tap Sign in with Google again.'
+      : '';
+    if (expiredNotice && window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    showAuthScreen(expiredNotice);
     await initGoogleButtonIfNeeded();
   }
 
@@ -1452,32 +1473,42 @@
       el.tileNoteInput.value = '';
       el.tileDateInput.value = toLocalISODate();
 
-      const isDesktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      if (state.upiId) {
-        el.gpayOpenBtn.href = buildDirectGpayUrl(state.upiId);
-        el.gpayOpenBtn.classList.remove('is-disabled');
-        if (isDesktop) {
-          el.gpayOpenBtn.setAttribute('target', '_blank');
-          el.gpayOpenBtn.setAttribute('rel', 'noopener noreferrer');
-        } else {
-          el.gpayOpenBtn.removeAttribute('target');
-          el.gpayOpenBtn.removeAttribute('rel');
-        }
-        el.copyUpiBtn.hidden = false;
-        el.upiHintText.textContent = `Opens Google Pay app directly (${state.upiId}). No amount is locked—then tap Mark as Finished.`;
-      } else {
+      if (isAndroidApp()) {
+        // Native Android bridge launches Google Pay's bare homepage directly
         el.gpayOpenBtn.href = '#';
         el.gpayOpenBtn.removeAttribute('target');
         el.gpayOpenBtn.removeAttribute('rel');
-        el.gpayOpenBtn.classList.add('is-disabled');
-        el.copyUpiBtn.hidden = true;
-        el.upiHintText.innerHTML = 'Set your UPI ID once to open Google Pay directly. <button type="button" id="openSettingsFromUpi">Set My UPI ID</button>';
-        const quickLink = document.getElementById('openSettingsFromUpi');
-        if (quickLink) {
-          quickLink.addEventListener('click', () => {
-            closeModal(el.tileModal);
-            openSettingsModal(true);
-          });
+        el.gpayOpenBtn.classList.remove('is-disabled');
+        el.copyUpiBtn.hidden = !state.upiId;
+        el.upiHintText.textContent = `Opens Google Pay homepage directly — send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished.`;
+      } else {
+        const isDesktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        if (state.upiId) {
+          el.gpayOpenBtn.href = buildDirectGpayUrl(state.upiId);
+          el.gpayOpenBtn.classList.remove('is-disabled');
+          if (isDesktop) {
+            el.gpayOpenBtn.setAttribute('target', '_blank');
+            el.gpayOpenBtn.setAttribute('rel', 'noopener noreferrer');
+          } else {
+            el.gpayOpenBtn.removeAttribute('target');
+            el.gpayOpenBtn.removeAttribute('rel');
+          }
+          el.copyUpiBtn.hidden = false;
+          el.upiHintText.textContent = `Opens Google Pay app directly (${state.upiId}). No amount is locked—then tap Mark as Finished.`;
+        } else {
+          el.gpayOpenBtn.href = '#';
+          el.gpayOpenBtn.removeAttribute('target');
+          el.gpayOpenBtn.removeAttribute('rel');
+          el.gpayOpenBtn.classList.add('is-disabled');
+          el.copyUpiBtn.hidden = true;
+          el.upiHintText.innerHTML = 'Set your UPI ID once to open Google Pay directly. <button type="button" id="openSettingsFromUpi">Set My UPI ID</button>';
+          const quickLink = document.getElementById('openSettingsFromUpi');
+          if (quickLink) {
+            quickLink.addEventListener('click', () => {
+              closeModal(el.tileModal);
+              openSettingsModal(true);
+            });
+          }
         }
       }
     }
@@ -1662,6 +1693,11 @@
     el.apiRetryBtn.addEventListener('click', loadInitialData);
     el.logoutBtn.addEventListener('click', logoutUser);
     el.googlePreviewBtn.addEventListener('click', () => {
+      if (isAndroidApp() && typeof window.AndroidApp.startGoogleSignIn === 'function') {
+        el.authErrorBox.hidden = true;
+        window.AndroidApp.startGoogleSignIn();
+        return;
+      }
       el.authSetupNotice.hidden = false;
       el.authSetupNotice.classList.remove('is-highlight');
       void el.authSetupNotice.offsetWidth;
@@ -1752,6 +1788,14 @@
     el.tileDoneCloseBtn.addEventListener('click', () => closeModal(el.tileModal));
 
     el.gpayOpenBtn.addEventListener('click', (event) => {
+      if (isAndroidApp()) {
+        event.preventDefault();
+        const opened = window.AndroidApp.openGooglePay();
+        if (!opened) {
+          showToast('Google Pay app was not found on this phone.', 'error');
+        }
+        return;
+      }
       if (!state.upiId) {
         event.preventDefault();
         showToast('Please save your UPI ID in Settings first so Google Pay opens directly.', 'info');

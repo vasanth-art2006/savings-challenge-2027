@@ -212,11 +212,34 @@ app.post('/api/auth/google', async (req, res) => {
     const session = db.createSession(user.id);
     setSessionCookie(res, session.token);
 
-    return res.json({ authenticated: true, user });
+    const payloadOut = { authenticated: true, user };
+    if (req.body && req.body.forMobile === true) {
+      payloadOut.mobileCode = db.createMobileAuthCode(user.id);
+    }
+
+    return res.json(payloadOut);
   } catch (err) {
     console.error('Google token verification failed:', err.message);
     return res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
   }
+});
+
+// Single-use handoff for the Android app (sets session cookie inside WebView)
+app.get('/api/auth/mobile-exchange', (req, res) => {
+  const code = typeof req.query.code === 'string' ? req.query.code.trim() : '';
+  const userId = db.consumeMobileAuthCode(code);
+  if (!userId) {
+    return res.redirect('/?authError=expired');
+  }
+
+  const session = db.createSession(userId);
+  setSessionCookie(res, session.token);
+  return res.redirect('/');
+});
+
+// Dedicated Chrome Custom Tab page for Android app Google Sign-In
+app.get('/mobile-login', (_req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'mobile-login.html'));
 });
 
 // Sign out (delete session in DB & clear cookie)

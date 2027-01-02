@@ -133,10 +133,19 @@ function initDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+
+    CREATE TABLE IF NOT EXISTS mobile_auth_codes (
+      code_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
-  // Clean up any expired sessions on boot
-  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
+  // Clean up any expired sessions & mobile auth codes on boot
+  const now = Date.now();
+  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+  db.prepare('DELETE FROM mobile_auth_codes WHERE expires_at <= ?').run(now);
 }
 
 initDatabase();
@@ -213,6 +222,25 @@ const stmtDeleteSession = db.prepare(`
 
 const stmtDeleteExpiredSessions = db.prepare(`
   DELETE FROM sessions WHERE expires_at <= ?
+`);
+
+const stmtInsertMobileCode = db.prepare(`
+  INSERT INTO mobile_auth_codes (code_hash, user_id, expires_at)
+  VALUES (?, ?, ?)
+`);
+
+const stmtFindMobileCode = db.prepare(`
+  SELECT code_hash, user_id, expires_at
+  FROM mobile_auth_codes
+  WHERE code_hash = ?
+`);
+
+const stmtDeleteMobileCode = db.prepare(`
+  DELETE FROM mobile_auth_codes WHERE code_hash = ?
+`);
+
+const stmtDeleteExpiredMobileCodes = db.prepare(`
+  DELETE FROM mobile_auth_codes WHERE expires_at <= ?
 `);
 
 const stmtSelectAllTiles = db.prepare(`
@@ -325,6 +353,30 @@ function deleteSession(rawToken) {
   stmtDeleteSession.run(hashToken(rawToken));
 }
 
+function createMobileAuthCode(userId) {
+  const rawCode = crypto.randomBytes(32).toString('hex');
+  const codeHash = hashToken(rawCode);
+  const nowMs = Date.now();
+  const expiresAt = nowMs + 60 * 1000; // 60 seconds, single-use
+
+  stmtDeleteExpiredMobileCodes.run(nowMs);
+  stmtInsertMobileCode.run(codeHash, userId, expiresAt);
+  return rawCode;
+}
+
+function consumeMobileAuthCode(rawCode) {
+  if (!rawCode || typeof rawCode !== 'string') return null;
+  const codeHash = hashToken(rawCode);
+
+  return runInTransaction(() => {
+    const row = stmtFindMobileCode.get(codeHash);
+    if (!row) return null;
+    stmtDeleteMobileCode.run(codeHash);
+    if (Number(row.expires_at) <= Date.now()) return null;
+    return Number(row.user_id);
+  });
+}
+
 /* --------------------------------------------------------------------------
    Per-User Tile & Setting Query Helpers
    -------------------------------------------------------------------------- */
@@ -429,6 +481,8 @@ module.exports = {
   createSession,
   getUserBySessionToken,
   deleteSession,
+  createMobileAuthCode,
+  consumeMobileAuthCode,
   getAllTiles,
   getTileByDay,
   completeTile,
