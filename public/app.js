@@ -125,10 +125,19 @@
     return toLocalISODate(dt);
   }
 
-  function buildUpiUrl(upiId, amount) {
-    const cleanId = upiId.trim().replace(/\s+/g, '');
-    const encodedId = cleanId.replace(/[^a-zA-Z0-9._@-]/g, encodeURIComponent);
-    return `upi://pay?pa=${encodedId}&pn=Savings&am=${amount}&cu=INR&tn=Day%20${amount}%20Savings`;
+  function buildGpayHomeUrl() {
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    if (isAndroid) {
+      // Opens Google Pay India app homepage directly (no pre-filled transaction)
+      return 'intent://#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.android.apps.nbu.paisa.user;end';
+    }
+    if (isIOS) {
+      return 'tez://';
+    }
+    return 'https://pay.google.com';
   }
 
   /* ------------------------------------------------------------------------
@@ -509,6 +518,9 @@
     upiPayBtn: document.getElementById('upiPayBtn'),
     upiPayBtnText: document.getElementById('upiPayBtnText'),
     upiHintText: document.getElementById('upiHintText'),
+    savedUpiCopyRow: document.getElementById('savedUpiCopyRow'),
+    savedUpiText: document.getElementById('savedUpiText'),
+    copyUpiBtn: document.getElementById('copyUpiBtn'),
     tileNoteInput: document.getElementById('tileNoteInput'),
     tileDateInput: document.getElementById('tileDateInput'),
     tileCancelBtn: document.getElementById('tileCancelBtn'),
@@ -1406,18 +1418,27 @@
       el.tileUncompletedView.hidden = false;
       el.tileCompletedView.hidden = true;
 
-      el.upiPayBtnText.textContent = `Pay ${formatINR(tileNum)} via Google Pay / UPI`;
+      el.upiPayBtnText.textContent = 'Open Google Pay';
       el.tileNoteInput.value = '';
       el.tileDateInput.value = toLocalISODate();
+      el.upiPayBtn.href = buildGpayHomeUrl();
+      el.upiPayBtn.classList.remove('is-disabled');
+      const isDesktop = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      if (isDesktop) {
+        el.upiPayBtn.setAttribute('target', '_blank');
+        el.upiPayBtn.setAttribute('rel', 'noopener noreferrer');
+      } else {
+        el.upiPayBtn.removeAttribute('target');
+        el.upiPayBtn.removeAttribute('rel');
+      }
 
       if (state.upiId) {
-        el.upiPayBtn.href = buildUpiUrl(state.upiId, tileNum);
-        el.upiPayBtn.classList.remove('is-disabled');
-        el.upiHintText.textContent = `Paying to ${state.upiId}`;
+        el.upiHintText.textContent = `Opens Google Pay homepage — send ${formatINR(tileNum)} to anyone you choose, then tap Mark as Finished.`;
+        el.savedUpiText.textContent = `Saved UPI: ${state.upiId}`;
+        el.savedUpiCopyRow.hidden = false;
       } else {
-        el.upiPayBtn.href = '#';
-        el.upiPayBtn.classList.add('is-disabled');
-        el.upiHintText.innerHTML = 'No UPI ID set yet. <button type="button" id="openSettingsFromUpi">Set My UPI ID</button> to enable instant payments.';
+        el.savedUpiCopyRow.hidden = true;
+        el.upiHintText.innerHTML = `Opens Google Pay homepage — send ${formatINR(tileNum)} to anyone you choose. <button type="button" id="openSettingsFromUpi">Save UPI ID</button> (optional)`;
         const quickLink = document.getElementById('openSettingsFromUpi');
         if (quickLink) {
           quickLink.addEventListener('click', () => {
@@ -1697,12 +1718,13 @@
     el.tileCancelBtn.addEventListener('click', () => closeModal(el.tileModal));
     el.tileDoneCloseBtn.addEventListener('click', () => closeModal(el.tileModal));
 
-    el.upiPayBtn.addEventListener('click', (event) => {
-      if (!state.upiId) {
-        event.preventDefault();
-        showToast('Please set your UPI ID in Settings first.', 'error');
-        closeModal(el.tileModal);
-        openSettingsModal(true);
+    el.copyUpiBtn.addEventListener('click', async () => {
+      if (!state.upiId) return;
+      try {
+        await navigator.clipboard.writeText(state.upiId);
+        showToast(`Copied UPI ID: ${state.upiId}`, 'success');
+      } catch {
+        showToast('Could not copy automatically — please copy it manually.', 'error');
       }
     });
 
